@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2>📍 Manage Zones</h2>
+  <p class="text-muted">Below are the zones you created along with their current live population counts.</p>
+
+  <table class="table table-bordered table-hover mt-3">
+    <thead class="table-dark">
+      <tr>
+        <th>Zone Name</th>
+        <th>Live Count</th>
+      </tr>
+    </thead>
+    <tbody id="zoneTable">
+      <!-- Rows filled dynamically -->
+    </tbody>
+  </table>
+</div>
+
+<script>
+async function loadZoneCounts(){
+  let res = await fetch("/api/live_counts");
+  let counts = await res.json();
+  let table = document.getElementById("zoneTable");
+  table.innerHTML = "";
+
+  for (let [zone, count] of Object.entries(counts)) {
+    let row = `<tr>
+      <td>${zone}</td>
+      <td><span class="badge bg-primary fs-6">${count}</span></td>
+    </tr>`;
+    table.innerHTML += row;
+  }
+}
+
+setInterval(loadZoneCounts, 3000); // refresh every 3s
+loadZoneCounts();
+</script>
+{% endblock %}

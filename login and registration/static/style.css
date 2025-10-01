@@ -1,0 +1,41 @@
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0d1b2a;
+  color: white;
+  display: flex;
+}
+
+.sidebar {
+  width: 220px;
+  background: #1b263b;
+  padding: 20px;
+  height: 100vh;
+}
+
+.sidebar h2 {
+  margin: 0 0 20px;
+}
+
+.sidebar a {
+  display: block;
+  color: #eee;
+  text-decoration: none;
+  margin: 10px 0;
+}
+
+.sidebar a:hover {
+  color: cyan;
+}
+
+.main {
+  flex: 1;
+  padding: 20px;
+}
+
+.card {
+  background: #1b263b;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+}

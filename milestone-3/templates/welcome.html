@@ -1,0 +1,364 @@
+<!-- templates/welcome.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Crowd Count — Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background:#0f2350; color:#fff; min-height:100vh; }
+    .sidebar {
+      width:220px; position:fixed; top:0; bottom:0; left:0;
+      background:linear-gradient(180deg,#0b2347,#0c355f);
+      padding:20px 12px; box-shadow:2px 0 8px rgba(0,0,0,0.3);
+    }
+    .sidebar h2 { color:#7fb1ff; font-weight:700; margin-bottom:18px; }
+    .nav-link { color:#bfe0ff; display:flex; gap:10px; align-items:center; }
+    .nav-link.active { background:rgba(255,255,255,0.05); border-radius:6px; color:#fff; }
+    .content { margin-left:240px; padding:28px; }
+    .card { background:rgba(255,255,255,0.06); color:#fff; border:none; }
+    .btn-custom { border-radius:8px; }
+
+    #videoWrapper, #videoWrapperCam { position:relative; max-width:920px; margin:auto; }
+    #videoPlayer, #camPlayer { width:100%; background:black; }
+    #overlayCanvas, #overlayCanvasCam { position:absolute; left:0; top:0; pointer-events:auto; }
+
+    .control-row { display:flex; gap:12px; margin-top:12px; justify-content:center; }
+
+    @media(max-width:900px){ .sidebar{display:none;} .content{margin-left:20px;} }
+  </style>
+</head>
+<body>
+<div class="sidebar">
+  <h2>👥 Crowd Count</h2>
+  <nav class="nav flex-column">
+    <a class="nav-link active" href="#" data-section="dashboard">🏠 Dashboard</a>
+    <a class="nav-link" href="#" data-section="upload">📁 Upload Video</a>
+    <a class="nav-link" href="#" data-section="livecam">📷 Live Camera</a>
+    <a class="nav-link" href="#" data-section="manage">📌 Manage Zones</a>
+    <a class="nav-link" href="#" data-section="analysis">📈 Analysis</a>
+    {% if role == 'admin' %}
+    <a class="nav-link" href="/admin">👥 Admin Dashboard</a>
+    {% endif %}
+    <a class="nav-link" href="/logout">🔒 Logout</a>
+  </nav>
+</div>
+
+<div class="content">
+  <!-- Dashboard -->
+  <div id="dashboard" class="section">
+    <h1>Hello, <span style="color:#bde0ff">{{ username }}</span> 👋</h1>
+    <div class="card p-4 mb-4">
+      <h4>Welcome</h4>
+      <p>Use the sidebar to upload a video or webcam, draw zones, and view live analytics.</p>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div id="upload" class="section" style="display:none;">
+    <div class="card p-4 mb-3">
+      <h4>Upload Video</h4>
+      <form id="uploadForm" enctype="multipart/form-data">
+        <input type="file" id="videoFile" name="video" accept="video/*" class="form-control mb-2">
+        <button class="btn btn-primary btn-custom" id="btnUpload">Upload</button>
+      </form>
+      <div id="videoWrapper" class="mt-3">
+        <img id="videoPlayer" src="" alt="video stream">
+        <canvas id="overlayCanvas"></canvas>
+      </div>
+      <div class="control-row mt-3">
+        <button class="btn btn-success btn-custom" id="btnDraw">🎯 Draw Zone</button>
+        <button class="btn btn-info btn-custom" id="btnPreview">👁 Preview</button>
+        <button class="btn btn-danger btn-custom" id="btnClear">🗑 Clear Zones</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Camera -->
+  <div id="livecam" class="section" style="display:none;">
+    <div class="card p-4 mb-3">
+      <h4>Live Camera</h4>
+      <button class="btn btn-secondary mb-2" id="startCam">Start Webcam</button>
+      <div id="videoWrapperCam">
+        <img id="camPlayer" src="" alt="webcam stream">
+        <canvas id="overlayCanvasCam"></canvas>
+      </div>
+      <div class="control-row mt-3">
+        <button class="btn btn-success btn-custom" id="btnDrawCam">🎯 Draw Zone</button>
+        <button class="btn btn-info btn-custom" id="btnPreviewCam">👁 Preview</button>
+        <button class="btn btn-danger btn-custom" id="btnClearCam">🗑 Clear Zones</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Zones -->
+  <div id="manage" class="section" style="display:none;">
+    <div class="card p-4">
+      <h4>Manage Zones</h4>
+      <table class="table table-dark table-striped" id="zonesTable">
+        <thead><tr><th>Zone</th><th>Live Count</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Analysis -->
+  <div id="analysis" class="section" style="display:none;">
+    <div class="card p-4">
+      <h4>Milestone 3 — Live Dashboard</h4>
+      <div class="row">
+        <div class="col-md-8">
+          <!-- fixed height for stable chart -->
+          <div class="card p-3 mb-3" style="height:300px;">
+            <h6>Real-time Population Analytics</h6>
+            <canvas id="lineChart"></canvas>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card p-3 mb-3">
+            <h6>Zone Occupancy</h6>
+            <ul id="zoneList" class="list-group list-group-flush"></ul>
+          </div>
+          <div class="card p-3">
+            <h6>Activity Heatmap</h6>
+            <canvas id="heatmapChart" height="150"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const navLinks=document.querySelectorAll(".sidebar .nav-link");
+navLinks.forEach(link=>{
+  link.addEventListener("click",e=>{
+    e.preventDefault();
+    navLinks.forEach(l=>l.classList.remove("active"));
+    link.classList.add("active");
+    document.querySelectorAll(".content .section").forEach(s=>s.style.display="none");
+    document.getElementById(link.dataset.section).style.display="block";
+  });
+});
+
+const videoPlayer=document.getElementById("videoPlayer");
+const overlayCanvas=document.getElementById("overlayCanvas");
+const camPlayer=document.getElementById("camPlayer");
+const overlayCanvasCam=document.getElementById("overlayCanvasCam");
+
+const overlayCtx=overlayCanvas.getContext("2d");
+const overlayCtxCam=overlayCanvasCam.getContext("2d");
+
+let zones=[];
+let currentRect=null;
+let drawing=false, startPos=null;
+
+function setVideoSrc(url){
+  videoPlayer.src=url;
+  camPlayer.src=url;
+  videoPlayer.onload=()=>{
+    overlayCanvas.width=videoPlayer.clientWidth;
+    overlayCanvas.height=videoPlayer.clientHeight;
+  };
+  camPlayer.onload=()=>{
+    overlayCanvasCam.width=camPlayer.clientWidth;
+    overlayCanvasCam.height=camPlayer.clientHeight;
+  };
+}
+
+// redraw zones on given ctx
+function redraw(ctx, arr){
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  ctx.strokeStyle="red";ctx.lineWidth=2;ctx.font="14px Arial";ctx.fillStyle="yellow";
+  arr.forEach(z=>{
+    ctx.strokeRect(z.x1,z.y1,z.x2-z.x1,z.y2-z.y1);
+    ctx.fillText(z.label, z.x1+5, Math.max(z.y1-4,14));
+  });
+  if(currentRect){
+    ctx.strokeStyle="lime";
+    ctx.strokeRect(currentRect.x,currentRect.y,currentRect.w,currentRect.h);
+  }
+}
+
+// load zones from server
+async function loadZones(){
+  const res=await fetch("/get_zones");
+  if(!res.ok) return;
+  const data=await res.json();
+  zones=data.map(z=>{
+    if(z.topleft && z.bottomright){
+      return {label:z.label||"Zone", x1:z.topleft[0],y1:z.topleft[1],x2:z.bottomright[0],y2:z.bottomright[1]};
+    } else return z;
+  });
+  redraw(overlayCtx,zones);
+  redraw(overlayCtxCam,zones);
+}
+
+function enableDrawingOn(imgEl, canvasEl, ctx){
+  canvasEl.style.display="block";
+  drawing=false;startPos=null;currentRect=null;
+
+  const mdown=e=>{
+    const r=canvasEl.getBoundingClientRect();
+    startPos={x:e.clientX-r.left,y:e.clientY-r.top};
+    drawing=true;
+  };
+  const mmove=e=>{
+    if(!drawing) return;
+    const r=canvasEl.getBoundingClientRect();
+    const x=e.clientX-r.left,y=e.clientY-r.top;
+    currentRect={x:Math.min(startPos.x,x),y:Math.min(startPos.y,y),w:Math.abs(x-startPos.x),h:Math.abs(y-startPos.y)};
+    redraw(ctx,zones);
+  };
+  const mup=async e=>{
+    if(!drawing) return;drawing=false;
+    const r=canvasEl.getBoundingClientRect();
+    const ex=e.clientX-r.left,ey=e.clientY-r.top;
+    const x1=Math.min(startPos.x,ex),y1=Math.min(startPos.y,ey);
+    const x2=Math.max(startPos.x,ex),y2=Math.max(startPos.y,ey);
+    const label=prompt("Enter zone name:")||("Zone "+(zones.length+1));
+    // scaling to video space
+    const scaleX=imgEl.naturalWidth/imgEl.clientWidth;
+    const scaleY=imgEl.naturalHeight/imgEl.clientHeight;
+    await fetch("/save_zone",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        label:label,
+        x1:Math.round(x1*scaleX),y1:Math.round(y1*scaleY),
+        x2:Math.round(x2*scaleX),y2:Math.round(y2*scaleY)
+      })
+    });
+    await loadZones();
+    currentRect=null;
+  };
+
+  canvasEl.addEventListener("mousedown",mdown,{once:false});
+  canvasEl.addEventListener("mousemove",mmove,{once:false});
+  canvasEl.addEventListener("mouseup",mup,{once:false});
+  alert("Draw mode ON: drag a rectangle over video.");
+}
+
+// buttons
+document.getElementById("btnDraw").onclick=()=>enableDrawingOn(videoPlayer,overlayCanvas,overlayCtx);
+document.getElementById("btnDrawCam").onclick=()=>enableDrawingOn(camPlayer,overlayCanvasCam,overlayCtxCam);
+
+document.getElementById("btnPreview").onclick=loadZones;
+document.getElementById("btnPreviewCam").onclick=loadZones;
+
+document.getElementById("btnClear").onclick=async()=>{
+  if(!confirm("Clear all zones?"))return;
+  await fetch("/clear_zones",{method:"POST"});
+  zones=[];redraw(overlayCtx,zones);redraw(overlayCtxCam,zones);
+};
+document.getElementById("btnClearCam").onclick=document.getElementById("btnClear").onclick;
+
+document.getElementById("startCam").onclick=async()=>{
+  const res=await fetch("/use_camera",{method:"POST"});
+  const j=await res.json();
+  if(j.success) setVideoSrc(j.video_feed_url||"/video_feed");
+  else alert("Could not start webcam");
+};
+
+document.getElementById("uploadForm").onsubmit=async e=>{
+  e.preventDefault();
+  const f=document.getElementById("videoFile").files[0];
+  if(!f){alert("Select a video first");return;}
+  const fd=new FormData();fd.append("video",f);
+  const res=await fetch("/upload_video",{method:"POST",body:fd});
+  const j=await res.json();
+  if(j.success){ alert("Video uploaded"); setVideoSrc(j.video_feed_url||"/video_feed"); }
+  else alert("Upload failed: "+(j.message||""));
+};
+
+// counts polling
+let lineChart,heatChart;
+const lineData={labels:[],datasets:[]};
+
+async function fetchCounts(){
+  const res=await fetch("/get_counts");
+  if(!res.ok)return;
+  const j=await res.json();
+  const counts=j.counts||{};
+  // update manage
+  const tb=document.querySelector("#zonesTable tbody");
+  tb.innerHTML="";
+  Object.entries(counts).forEach(([k,v])=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${k}</td><td>${v}</td>`;
+    tb.appendChild(tr);
+  });
+  // zone list
+  const zl=document.getElementById("zoneList");
+  zl.innerHTML="";
+  Object.entries(counts).forEach(([k,v])=>{
+    const li=document.createElement("li");
+    li.className="list-group-item bg-transparent";
+    li.innerHTML=`<div class="d-flex justify-content-between">${k}<span class="badge bg-primary">${v}</span></div>`;
+    zl.appendChild(li);
+  });
+
+  // line chart
+  const ts=new Date().toLocaleTimeString();
+  lineData.labels.push(ts);
+  if(lineData.labels.length>30) lineData.labels.shift();
+
+  Object.keys(counts).forEach((zn,idx)=>{
+    let ds=lineData.datasets.find(d=>d.label===zn);
+    if(!ds){
+      ds={label:zn,data:[],borderColor:`hsl(${idx*70} 70% 50%)`,backgroundColor:"transparent"};
+      lineData.datasets.push(ds);
+    }
+    ds.data.push(counts[zn]);
+    if(ds.data.length>30) ds.data.shift();
+  });
+  if(lineChart) lineChart.update();
+
+  // heatmap
+  if(heatChart){
+    heatChart.data.datasets=[{
+      label:"Activity",
+      data:Object.entries(counts).map(([z,v],i)=>({x:i*10+10,y:v*2+10,r:Math.min(40,v*3+6)})),
+      backgroundColor:"rgba(255,99,132,0.5)"
+    }];
+    heatChart.update();
+  }
+}
+
+function setupCharts(){
+  const ctx=document.getElementById("lineChart").getContext("2d");
+  lineChart=new Chart(ctx,{
+    type:"line",
+    data:lineData,
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      animation:false,
+      scales:{
+        y:{beginAtZero:true,suggestedMax:20,ticks:{color:"#fff"}},
+        x:{ticks:{color:"#fff"}}
+      },
+      plugins:{legend:{labels:{color:"#fff"}}}
+    }
+  });
+  const ctx2=document.getElementById("heatmapChart").getContext("2d");
+  heatChart=new Chart(ctx2,{
+    type:"bubble",
+    data:{datasets:[]},
+    options:{responsive:true,animation:false,scales:{x:{display:false},y:{display:false}}}
+  });
+}
+
+// init
+(async()=>{
+  await loadZones();
+  setupCharts();
+  setVideoSrc("/video_feed");
+  setInterval(fetchCounts,1000);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

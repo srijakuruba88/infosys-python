@@ -1,0 +1,24 @@
+[
+  {
+    "label": "Zone-1",
+    "topleft": [
+      331,
+      343
+    ],
+    "bottomright": [
+      598,
+      554
+    ]
+  },
+  {
+    "label": "Zone-2",
+    "topleft": [
+      808,
+      324
+    ],
+    "bottomright": [
+      1220,
+      659
+    ]
+  }
+]

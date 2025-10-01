@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2>📊 Live Analytics Dashboard</h2>
+  <p class="text-muted">Real-time population analytics, zone occupancy, heatmap, and alerts</p>
+
+  <div class="row">
+    <!-- Line Chart -->
+    <div class="col-md-8">
+      <div class="card mb-3">
+        <div class="card-header">Real-time Population Analytics</div>
+        <div class="card-body">
+          <canvas id="lineChart" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone Occupancy -->
+    <div class="col-md-4">
+      <div class="card mb-3">
+        <div class="card-header">Zone Occupancy</div>
+        <ul class="list-group list-group-flush" id="zoneList"></ul>
+      </div>
+
+      <!-- Alert Section -->
+      <div class="alert alert-danger mt-3 d-none" id="alertBox">
+        ⚠️ Alert: A zone capacity is approaching its limit!
+      </div>
+    </div>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="row mt-4">
+    <div class="col-md-12">
+      <div class="card">
+        <div class="card-header">Activity Heatmap</div>
+        <div class="card-body">
+          <canvas id="heatmapChart" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let lineCtx = document.getElementById("lineChart").getContext("2d");
+let lineChart = new Chart(lineCtx, {
+  type: "line",
+  data: { labels: [], datasets: [] },
+  options: { responsive: true }
+});
+
+let heatCtx = document.getElementById("heatmapChart").getContext("2d");
+let heatmapChart = new Chart(heatCtx, {
+  type: "bubble",
+  data: { datasets: [] },
+  options: {
+    plugins: { legend: { position: "bottom" } },
+    scales: {
+      x: { title: { display: true, text: "Time Index" } },
+      y: { title: { display: true, text: "Count" }, beginAtZero: true }
+    }
+  }
+});
+
+// Fetch live counts
+async function fetchData(){
+  let res = await fetch("/api/live_counts");
+  let counts = await res.json();
+  let now = new Date().toLocaleTimeString();
+
+  // Update line chart
+  lineChart.data.labels.push(now);
+  if (lineChart.data.labels.length > 10) lineChart.data.labels.shift();
+
+  let zoneList = document.getElementById("zoneList");
+  zoneList.innerHTML = "";
+  let bubbles = [];
+  let alertTriggered = false;
+
+  Object.entries(counts).forEach(([zone, count], i) => {
+    // Line chart dataset
+    let ds = lineChart.data.datasets.find(d => d.label === zone);
+    if (!ds) {
+      ds = { label: zone, data: [], borderWidth: 2, fill: false };
+      lineChart.data.datasets.push(ds);
+    }
+    ds.data.push(count);
+    if (ds.data.length > 10) ds.data.shift();
+
+    // Zone list UI
+    let li = document.createElement("li");
+    li.className = "list-group-item d-flex justify-content-between align-items-center";
+    li.innerHTML = `${zone} <span class="badge bg-primary">${count}</span>`;
+    zoneList.appendChild(li);
+
+    // Heatmap bubble
+    bubbles.push({ label: zone, data: [{ x: i*10, y: count, r: Math.max(5, count/2) }] });
+
+    // Alert if threshold exceeded
+    if (count >= 30) {  // threshold = 30
+      alertTriggered = true;
+    }
+  });
+
+  heatmapChart.data.datasets = bubbles;
+  lineChart.update();
+  heatmapChart.update();
+
+  document.getElementById("alertBox").classList.toggle("d-none", !alertTriggered);
+}
+
+setInterval(fetchData, 3000);
+fetchData();
+</script>
+{% endblock %}

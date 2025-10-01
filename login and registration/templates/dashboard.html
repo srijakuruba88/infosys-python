@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Live Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="sidebar">
+    <h2>📊 Live Dashboard</h2>
+    <a href="{{ url_for('welcome') }}">⬅ Back to Zones</a>
+    <a href="{{ url_for('logout') }}">🚪 Logout</a>
+  </div>
+
+  <div class="main">
+    <h1>Milestone 3: Live Dashboard</h1>
+
+    <!-- Line Chart -->
+    <div class="card">
+      <h3>📈 Real-time Population Analytics</h3>
+      <canvas id="lineChart"></canvas>
+    </div>
+
+    <!-- Zone Occupancy -->
+    <div class="card">
+      <h3>🏢 Zone Occupancy</h3>
+      <ul id="zoneList"></ul>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="card">
+      <h3>🔥 Activity Heatmap</h3>
+      <canvas id="heatmapChart"></canvas>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+</body>
+</html>
+

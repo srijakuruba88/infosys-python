@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Register</title>
+<style>
+body {
+  background: linear-gradient(120deg, royalblue, #4a90e2);
+  font-family: Arial, sans-serif; margin:0;
+  display:flex; justify-content:center; align-items:center; height:100vh;
+}
+.form-box {
+  background: #fff; padding: 30px; border-radius: 10px; width: 300px;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align:center;
+}
+input,select,button {
+  width:90%; padding:10px; margin:10px 0; border:1px solid #ccc; border-radius:5px;
+}
+button { background: royalblue; color:white; border:none; cursor:pointer; }
+button:hover { background: #274b8a; }
+a { color:royalblue; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="form-box">
+  <h2>Register</h2>
+  <form method="POST">
+    <input type="text" name="username" placeholder="Username" required>
+    <input type="password" name="password" placeholder="Password" required>
+    <select name="role">
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button type="submit">Register</button>
+  </form>
+  <p>Already have an account? <a href="{{ url_for('login') }}">Login</a></p>
+</div>
+</body>
+</html>
